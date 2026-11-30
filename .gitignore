@@ -1,0 +1,14 @@
+
+# Arquivos Python temporarios
+__pycache__/
+*.py[cod]
+
+# Arquivos do macOS
+.DS_Store
+
+# Dados e logs gerados durante a execucao
+dados/*
+logs/*
+
+# Arquivos temporarios de teste
+testes/dinamico/*

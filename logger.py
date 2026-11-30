@@ -1,0 +1,38 @@
+from datetime import datetime
+
+from config import ARQUIVO_LOG, DIRETORIO_LOGS
+
+_arquivo_log = None
+
+
+def iniciar_log(operacao, diretorio):
+    """Cria a pasta de logs e escreve o cabecalho da execucao."""
+    global _arquivo_log
+    DIRETORIO_LOGS.mkdir(parents=True, exist_ok=True)
+    _arquivo_log = open(ARQUIVO_LOG, "a", encoding="utf-8")
+
+    agora = datetime.now()
+    _arquivo_log.write(
+        "========================================\n"
+        "LOG - GUARDIAO DE INTEGRIDADE\n"
+        f"Data: {agora:%d/%m/%Y}\n"
+        f"Horario: {agora:%H:%M:%S}\n"
+        f"Operacao: {operacao}\n"
+        f"Diretorio: {diretorio}\n"
+        "========================================\n\n"
+    )
+
+
+def registrar(mensagem):
+    """Mostra a mensagem no terminal e grava no log."""
+    print(mensagem)
+    if _arquivo_log:
+        _arquivo_log.write(mensagem + "\n")
+        _arquivo_log.flush()
+
+
+def encerrar_log():
+    global _arquivo_log
+    if _arquivo_log:
+        _arquivo_log.close()
+        _arquivo_log = None
