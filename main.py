@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -15,81 +16,107 @@ from scanner import varrer_diretorio
 
 
 def _varrer(diretorio):
-    """Varre o diretorio e registra os arquivos cujo hash falhou."""
+    """Varre o diretorio e registra os arquivos cujo acesso ou hash falhou."""
     hashes, erros = varrer_diretorio(diretorio)
     for caminho, erro in erros:
-        logger.registrar(f"Erro ao calcular a hash, do caminho: {caminho} ({erro})\n")
-    return hashes
+        logger.registrar(f"Erro ao acessar o caminho '{caminho}': {erro}\n")
+    return hashes, erros
+
+
+def _preparar_comparacao(diretorio):
+    """Valida referencia cadastrada e varre o diretorio atual."""
+    if not storage.referencia_existe() or not storage.diretorio_cadastrado(diretorio):
+        logger.registrar(
+            "Erro: nenhuma referência cadastrada para este diretório.\n"
+            "Execute a operação 'cadastrar' antes de verificar.\n"
+        )
+        return None, None, ERRO_EXECUCAO
+
+    atual, erros = _varrer(diretorio)
+    if erros:
+        logger.registrar(
+            "Erro: não foi possível ler todos os arquivos durante a verificação.\n"
+        )
+        return None, None, ERRO_EXECUCAO
+
+    referencia = storage.carregar_referencia(diretorio)
+    return referencia, atual, None
 
 
 def cadastrar(diretorio):
     storage.criar_referencia_vazia()
-    atual = _varrer(diretorio)
+    atual, erros = _varrer(diretorio)
+    if erros:
+        logger.registrar("Erro ao acessar arquivos durante o cadastro da referência.\n")
+        return ERRO_EXECUCAO
+
     existentes = storage.carregar_referencia(diretorio)
 
     for caminho, hash_arquivo in atual.items():
         if caminho not in existentes:
             existentes[caminho] = hash_arquivo
-            print(f"O arquivo: {caminho}\nCom a HASH: {hash_arquivo}\n"
-                  "Foi cadastrada com sucesso!!\n")
+            print(
+                f"O arquivo: {caminho}\nCom a HASH: {hash_arquivo}\n"
+                "Foi cadastrado com sucesso!!\n"
+            )
         else:
-            print(f"O arquivo: {caminho}\nCom a HASH: {hash_arquivo}\n"
-                  "Já foi cadastrada!\n")
+            print(
+                f"O arquivo: {caminho}\nCom a HASH: {hash_arquivo}\n"
+                "Já foi cadastrado!\n"
+            )
 
     storage.salvar_referencia(diretorio, existentes)
+    logger.registrar(
+        f"Cadastro concluído. Arquivos armazenados na referência: {len(existentes)}\n"
+    )
     return SEM_ALTERACOES
 
 
 def verificar(diretorio):
-    logger.iniciar_log("Verificar Integridade", diretorio)
+    referencia, atual, codigo_erro = _preparar_comparacao(diretorio)
+    if codigo_erro is not None:
+        return codigo_erro
 
-    if not storage.referencia_existe():
-        logger.registrar("Erro ao abrir o arquivo de referência\n"
-                         "Encerrando o programa!!!\n")
-        return ERRO_EXECUCAO
-
-    atual = _varrer(diretorio)
-    referencia = storage.carregar_referencia(diretorio)
     resultado = diff.comparar(referencia, atual)
-
     logger.registrar(relatorio.resumo_verificacao(len(atual), resultado))
 
-    if not referencia:
-        logger.registrar("Arquivo de referencias está vazio!!!\n")
-        return SEM_ALTERACOES
     if diff.tem_alteracoes(resultado):
-        logger.registrar("Alterações detectadas!!!\n")
+        detalhes = relatorio.detalhes_verificacao(resultado)
+        if detalhes:
+            logger.registrar(detalhes + "\n")
+        logger.registrar("Alterações detectadas!\n")
         return ALTERACOES_DETECTADAS
 
-    logger.registrar("Não houve alterações!!!\n")
+    logger.registrar("Nenhuma alteração detectada.\n")
     return SEM_ALTERACOES
 
 
 def identificar(diretorio):
-    logger.iniciar_log("Identificar Alterações", diretorio)
-
-    if not storage.referencia_existe():
-        logger.registrar("Erro ao abrir o arquivo de referência\n"
-                         "Encerrando o programa!!!\n")
-        return ERRO_EXECUCAO
-
-    atual = _varrer(diretorio)
-    referencia = storage.carregar_referencia(diretorio)
-
-    if not referencia:
-        logger.registrar("A referência não tem nenhum conteudo cadastrado!\n")
+    referencia, atual, codigo_erro = _preparar_comparacao(diretorio)
+    if codigo_erro is not None:
+        return codigo_erro
 
     resultado = diff.comparar(referencia, atual)
-    for mensagem in relatorio.detalhes_identificacao(resultado):
-        logger.registrar(mensagem)
+    mensagens = relatorio.detalhes_identificacao(resultado)
+    if not mensagens:
+        logger.registrar("Nenhum arquivo encontrado no diretório e na referência.\n")
+    else:
+        for mensagem in mensagens:
+            logger.registrar(mensagem)
 
-    return SEM_ALTERACOES
+    return ALTERACOES_DETECTADAS if diff.tem_alteracoes(resultado) else SEM_ALTERACOES
 
 
 OPERACOES = {
     "cadastrar": cadastrar,
     "verificar": verificar,
     "identificar": identificar,
+}
+
+NOMES_OPERACOES = {
+    "cadastrar": "Cadastrar Referência",
+    "verificar": "Verificar Integridade",
+    "identificar": "Identificar Alterações",
 }
 
 
@@ -101,18 +128,28 @@ def main(argv):
     operacao = argv[1]
     diretorio = Path(argv[2]) if len(argv) > 2 else DIRETORIO_PADRAO
 
-    if not diretorio.is_dir():
-        print(f"ERRO: O diretorio: {diretorio} não existe\n")
-        return ERRO_EXECUCAO
-
     if operacao not in OPERACOES:
-        print("A operação espeficicada não existe ou foi escrita incorretamente!")
+        print("A operação especificada não existe ou foi escrita incorretamente!")
         return ERRO_EXECUCAO
 
+    codigo = ERRO_EXECUCAO
     try:
-        return OPERACOES[operacao](diretorio)
+        logger.iniciar_log(NOMES_OPERACOES[operacao], diretorio)
+
+        if not diretorio.is_dir():
+            logger.registrar(
+                f"ERRO: O diretório '{diretorio}' não existe ou não é um diretório.\n"
+            )
+            return ERRO_EXECUCAO
+
+        codigo = OPERACOES[operacao](diretorio)
+        return codigo
+    except (OSError, ValueError, json.JSONDecodeError) as erro:
+        logger.registrar(f"ERRO durante a execução: {erro}\n")
+        codigo = ERRO_EXECUCAO
+        return codigo
     finally:
-        logger.encerrar_log()
+        logger.encerrar_log(codigo)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,30 @@
 def resumo_verificacao(analisados, resultado):
     return (
-        "Verificação foi concluida com sucesso!\n\n"
-        f"Arquivos Analisados: {analisados}\n"
-        f"Arquivos Modificados: {len(resultado['modificados'])}\n"
-        f"Arquivos Novos: {len(resultado['adicionados'])}\n"
-        f"Arquivos Removidos: {len(resultado['removidos'])}\n"
+        "Verificação concluída.\n\n"
+        f"Arquivos analisados: {analisados}\n"
+        f"Arquivos modificados: {len(resultado['modificados'])}\n"
+        f"Arquivos novos: {len(resultado['adicionados'])}\n"
+        f"Arquivos removidos: {len(resultado['removidos'])}\n"
     )
+
+
+def detalhes_verificacao(resultado):
+    """Formata a lista organizada dos arquivos afetados na verificacao."""
+    secoes = []
+
+    if resultado["modificados"]:
+        itens = "\n".join(f"  - {caminho}" for caminho, _, _ in resultado["modificados"])
+        secoes.append(f"Arquivos modificados:\n{itens}")
+
+    if resultado["adicionados"]:
+        itens = "\n".join(f"  - {caminho}" for caminho in resultado["adicionados"])
+        secoes.append(f"Arquivos novos:\n{itens}")
+
+    if resultado["removidos"]:
+        itens = "\n".join(f"  - {caminho}" for caminho in resultado["removidos"])
+        secoes.append(f"Arquivos removidos:\n{itens}")
+
+    return "\n\n".join(secoes)
 
 
 def detalhes_identificacao(resultado):

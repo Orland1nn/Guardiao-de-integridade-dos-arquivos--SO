@@ -1,0 +1,1 @@
+Arquivo de exemplo 1 para testes do Guardiao de Integridade.

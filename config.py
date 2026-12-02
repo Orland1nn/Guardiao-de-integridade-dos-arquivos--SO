@@ -24,3 +24,10 @@ TAMANHO_BLOCO = 4096
 SEM_ALTERACOES = 0
 ALTERACOES_DETECTADAS = 1
 ERRO_EXECUCAO = 2
+
+#Descrição códigos de saida (usado no log)
+DESCRICAO_CODIGOS = {
+    SEM_ALTERACOES: "execução concluida sem alterações",
+    ALTERACOES_DETECTADAS: "alterações detectadas",
+    ERRO_EXECUCAO: "erro durante a execução",
+}
