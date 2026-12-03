@@ -1,6 +1,6 @@
 # Guardião de Integridade de Arquivos
 
-Aplicação desenvolvida para a disciplina de Sistemas Operacionais (BCC5002, UTFPR Campo Mourão) com o objetivo de monitorar a integridade dos arquivos de um diretório utilizando hashes SHA-256. O sistema salva uma referência inicial em `dados/referencia.json`, detecta arquivos modificados, novos ou removidos em verificações futuras, registra o histórico em `logs/historico.log` e integra a execução via Shell Script em Linux.
+Aplicação desenvolvida para a disciplina de Sistemas Operacionais, com o objetivo de monitorar a integridade dos arquivos de um diretório utilizando hashes SHA-256. O sistema salva uma referência inicial em `dados/referencia.json`, detecta arquivos modificados, novos ou removidos em verificações futuras, registra o histórico em `logs/historico.log` e integra a execução via Shell Script em Linux.
 
 ## Instalação
 
